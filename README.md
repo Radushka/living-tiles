@@ -2,6 +2,8 @@
 
 Free cards for Home Assistant dashboards. A tile that shows the thing itself, in plain words, instead of a device name and a number.
 
+[![Open Marketplace repository on My Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Radushka&repository=living-tiles&category=plugin)
+
 ![Living tiles](images/hero.jpg)
 
 ## What is in the pack
@@ -26,6 +28,12 @@ A few things that make them different:
 ![The five looks](images/looks.jpg)
 
 ## Install
+
+The quickest way: select this button, and your Home Assistant opens Living tiles in Marketplace.
+
+[![Open Marketplace repository on My Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Radushka&repository=living-tiles&category=plugin)
+
+Or by steps:
 
 1. Open **Marketplace** in the Home Assistant sidebar.
 2. Select **Add from link**, paste `https://github.com/Radushka/living-tiles`, and select **Add**.
