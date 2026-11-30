@@ -27,12 +27,12 @@ A few things that make them different:
 
 ## Install
 
-With HACS:
-
-1. Open HACS and search for **Living tiles**. If it is not listed yet, open the menu (three dots), choose **Custom repositories**, add `https://github.com/Radushka/living-tiles` with the type **Dashboard**, and search again.
-2. Select **Download**.
-3. Reload your browser.
+1. Open **Marketplace** in the Home Assistant sidebar.
+2. Select **Add from link**, paste `https://github.com/Radushka/living-tiles`, and select **Add**.
+3. Open **Living tiles**, install it, and reload your browser.
 4. Edit a dashboard, select **Add card**, and search for "Dashboard Studio". Every card is in the card picker, with a preview.
+
+On Home Assistant before 2026.11, Marketplace was called HACS. There, open HACS, open the menu (three dots), choose **Custom repositories**, add the same link with the type **Dashboard**, and download **Living tiles**.
 
 By hand: download `dashboard-studio-cards.js` from the latest release, copy it to `config/www/`, and add `/local/dashboard-studio-cards.js` as a JavaScript module under Settings, Dashboards, Resources.
 
