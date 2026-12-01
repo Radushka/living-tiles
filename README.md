@@ -4,7 +4,7 @@ Free cards for Home Assistant dashboards. A tile that shows the thing itself, in
 
 [![Open Marketplace repository on My Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Radushka&repository=living-tiles&category=plugin)
 
-![Living tiles](images/hero.jpg)
+![Living tiles: a light turns on, a shade closes, the garage opens, the song changes, the front door opens](images/living-tiles.gif)
 
 ## What is in the pack
 
