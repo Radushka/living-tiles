@@ -218,6 +218,17 @@ These tiles come from [Dashboard Studio](https://lukaps.com/dashboardstudio/), a
 
 Questions and ideas are welcome in the issues.
 
+## Build from source
+
+The cards are written in Svelte. The source is in `cards/` (the Home Assistant card wrappers) and `src/` (the tiles themselves).
+
+```sh
+npm ci
+npm run build
+```
+
+This makes `dist-cards/dashboard-studio-cards.js`. Each release is built the same way by the Release workflow in `.github/workflows/release.yml`, and the file HACS installs is the one attached to the release.
+
 ## License
 
 MIT. Free to use, change and share.
