@@ -370,8 +370,9 @@ export function sayWords(e: HassEntity | undefined, now = Date.now(), h24?: bool
 
 export type ClimateLook = {
   ok: boolean;
-  /** "heat" warms from below, "cool" cools from above, "" rests. */
-  mode: "heat" | "cool" | "";
+  /** "heat" warms from below, "cool" cools from above, "frost" is a heat pump clearing ice from its outdoor part
+   * (a frost edge creeps in from the sides), "air" is fan or drying (the air drifts sideways), "" rests. */
+  mode: "heat" | "cool" | "frost" | "air" | "";
   /** How far the room is on its way to the target, 0..1 (1 = there). */
   fill: number;
   now?: number;
@@ -417,6 +418,11 @@ export function climateLook(e: HassEntity | undefined, now = Date.now(), h24?: b
 
   // The temperature inside already shows at the top right, so the words never say it again.
   if (off) return { ...look, words: t("Off") };
+  // A heat pump shows its work. While it defrosts, it blows cool air for a few minutes; the tile says why, so
+  // nobody thinks it broke. Fan and drying move the air without heating it.
+  if (action === "defrosting") return { ...look, mode: "frost", words: t("Defrosting, warm air soon") };
+  if (action === "drying") return { ...look, mode: "air", words: t("Drying the air") };
+  if (action === "fan") return { ...look, mode: "air", words: t("Moving the air") };
   if (mode && has && target !== undefined) {
     const gap = Math.abs(target - cur);
     const right = mode === "heat" ? rate !== undefined && rate > 0.1 : rate !== undefined && rate < -0.1;

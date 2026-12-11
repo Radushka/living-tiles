@@ -243,4 +243,7 @@ export default {
   "Made with love by": "Hecho con amor por",
   "Looking at your dashboards…": "Leyendo tus paneles…",
   "No dashboard here has cards that can become Living tiles.": "Ningún panel tiene tarjetas que puedan convertirse en Living tiles.",
+  "Defrosting, warm air soon": "Descongelando, aire caliente pronto",
+  "Drying the air": "Secando el aire",
+  "Moving the air": "Moviendo el aire",
 };

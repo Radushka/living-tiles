@@ -243,4 +243,7 @@ export default {
   "Made with love by": "Fait avec amour par",
   "Looking at your dashboards…": "Lecture de vos tableaux de bord…",
   "No dashboard here has cards that can become Living tiles.": "Aucun tableau de bord n'a de cartes qui peuvent devenir des Living tiles.",
+  "Defrosting, warm air soon": "Dégivrage, air chaud bientôt",
+  "Drying the air": "Assèche l'air",
+  "Moving the air": "Fait circuler l'air",
 };

@@ -111,6 +111,7 @@
   tabindex="0"
 >
   <div class="air"><i></i></div>
+  {#if look.mode === "frost"}<div class="frost" aria-hidden="true"></div>{/if}
   {#if icon}
     <span class="icon own" aria-hidden="true" use:icon={entity}></span>
   {:else}
@@ -131,7 +132,7 @@
     border-radius: var(--radius); background: var(--surface); box-shadow: var(--edge), var(--shadow);
     color: var(--text); cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent; outline: none; transition: transform 0.25s var(--ease);
-    --warm: 255, 138, 61; --cold: 92, 172, 255;
+    --warm: 255, 138, 61; --cold: 92, 172, 255; --ice: 214, 238, 255;
   }
   .living:active { transform: scale(0.985); }
   .living:focus-visible { box-shadow: var(--edge), 0 0 0 2px var(--accent); }
@@ -155,6 +156,31 @@
   @keyframes rise { 50% { transform: translateY(calc((1 - var(--reach)) * 100% - 6%)); } }
   @keyframes fall { 50% { transform: translateY(calc((var(--reach) - 1) * 100% + 6%)); } }
 
+  /* Defrosting: a soft frost edge creeps in from both sides and breathes, like ice on a window. It goes as soon as
+     the heat pump heats again. Only opacity moves. */
+  .frost {
+    position: absolute; inset: 0; pointer-events: none; animation: frost 6s ease-in-out infinite;
+    background:
+      radial-gradient(120% 70% at 0% 100%, rgba(var(--ice), 0.5), rgba(var(--ice), 0) 55%),
+      radial-gradient(120% 70% at 100% 0%, rgba(var(--ice), 0.34), rgba(var(--ice), 0) 55%);
+    box-shadow: inset 0 0 22px rgba(var(--ice), 0.35);
+  }
+  /* Frost needles grow up from the bottom corners, like ice on a window pane, and leave the words clear. The drawing is a mask, so each look colors it. */
+  .frost::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: rgba(var(--ice), 0.85);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 34'%3E%3Cpath d='M2.0,34 L-0.7,18.4 M0.8,27.0 L-1.8,24.7 M0.8,27.0 L2.4,23.9 M0.1,23.1 L-2.5,20.8 M0.1,23.1 L1.8,20.0 M8.6,34 L8.8,23.5 M8.7,29.3 L7.3,27.4 M8.7,29.3 L10.1,27.5 M8.7,26.6 L7.3,24.8 M8.7,26.6 L10.2,24.8 M14.1,34 L14.1,23.8 M14.1,29.4 L12.7,27.6 M14.1,29.4 L15.5,27.6 M14.1,26.8 L12.7,25.1 M14.1,26.8 L15.5,25.1 M18.2,34 L14.4,16.3 M16.5,26.0 L13.5,23.5 M16.5,26.0 L18.3,22.4 M15.6,21.6 L12.5,19.0 M15.6,21.6 L17.3,18.0 M22.6,34 L25.4,16.3 M23.9,26.0 L22.0,22.6 M23.9,26.0 L26.8,23.4 M24.6,21.6 L22.7,18.2 M24.6,21.6 L27.5,18.9 M27.1,34 L27.9,20.3 M27.5,27.9 L25.8,25.4 M27.5,27.9 L29.5,25.6 M27.7,24.4 L26.0,22.0 M27.7,24.4 L29.7,22.2 M34.9,34 L33.8,12.9 M34.4,24.5 L31.3,21.0 M34.4,24.5 L37.1,20.7 M34.1,19.2 L31.1,15.7 M34.1,19.2 L36.8,15.4 M42.8,34 L44.5,24.2 M43.6,29.6 L42.5,27.6 M43.6,29.6 L45.2,28.1 M44.0,27.1 L43.0,25.2 M44.0,27.1 L45.6,25.7 M47.9,34 L45.7,22.2 M46.9,28.7 L44.9,26.9 M46.9,28.7 L48.1,26.3 M46.4,25.7 L44.4,24.0 M46.4,25.7 L47.6,23.4 M53.2,34 L49.1,8.2 M51.3,22.4 L47.1,18.5 M51.3,22.4 L54.1,17.4 M50.3,15.9 L46.1,12.0 M50.3,15.9 L53.1,10.9 M59.5,34 L58.1,11.6 M58.9,23.9 L55.6,20.2 M58.9,23.9 L61.6,19.9 M58.5,18.3 L55.2,14.6 M58.5,18.3 L61.3,14.3' fill='none' stroke='black' stroke-width='0.7' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x left bottom / 46px 26px, linear-gradient(90deg, #000 0 16%, transparent 34%, transparent 70%, #000 90%); -webkit-mask-composite: source-in;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 34'%3E%3Cpath d='M2.0,34 L-0.7,18.4 M0.8,27.0 L-1.8,24.7 M0.8,27.0 L2.4,23.9 M0.1,23.1 L-2.5,20.8 M0.1,23.1 L1.8,20.0 M8.6,34 L8.8,23.5 M8.7,29.3 L7.3,27.4 M8.7,29.3 L10.1,27.5 M8.7,26.6 L7.3,24.8 M8.7,26.6 L10.2,24.8 M14.1,34 L14.1,23.8 M14.1,29.4 L12.7,27.6 M14.1,29.4 L15.5,27.6 M14.1,26.8 L12.7,25.1 M14.1,26.8 L15.5,25.1 M18.2,34 L14.4,16.3 M16.5,26.0 L13.5,23.5 M16.5,26.0 L18.3,22.4 M15.6,21.6 L12.5,19.0 M15.6,21.6 L17.3,18.0 M22.6,34 L25.4,16.3 M23.9,26.0 L22.0,22.6 M23.9,26.0 L26.8,23.4 M24.6,21.6 L22.7,18.2 M24.6,21.6 L27.5,18.9 M27.1,34 L27.9,20.3 M27.5,27.9 L25.8,25.4 M27.5,27.9 L29.5,25.6 M27.7,24.4 L26.0,22.0 M27.7,24.4 L29.7,22.2 M34.9,34 L33.8,12.9 M34.4,24.5 L31.3,21.0 M34.4,24.5 L37.1,20.7 M34.1,19.2 L31.1,15.7 M34.1,19.2 L36.8,15.4 M42.8,34 L44.5,24.2 M43.6,29.6 L42.5,27.6 M43.6,29.6 L45.2,28.1 M44.0,27.1 L43.0,25.2 M44.0,27.1 L45.6,25.7 M47.9,34 L45.7,22.2 M46.9,28.7 L44.9,26.9 M46.9,28.7 L48.1,26.3 M46.4,25.7 L44.4,24.0 M46.4,25.7 L47.6,23.4 M53.2,34 L49.1,8.2 M51.3,22.4 L47.1,18.5 M51.3,22.4 L54.1,17.4 M50.3,15.9 L46.1,12.0 M50.3,15.9 L53.1,10.9 M59.5,34 L58.1,11.6 M58.9,23.9 L55.6,20.2 M58.9,23.9 L61.6,19.9 M58.5,18.3 L55.2,14.6 M58.5,18.3 L61.3,14.3' fill='none' stroke='black' stroke-width='0.7' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x left bottom / 46px 26px, linear-gradient(90deg, #000 0 16%, transparent 34%, transparent 70%, #000 90%); mask-composite: intersect; }
+  @keyframes frost { 50% { opacity: 0.6; } }
+  .mode-frost .icon { color: rgb(var(--ice)); }
+  :global(.look-paper) .mode-frost .icon { color: rgb(var(--ink)); }
+  :global(.look-paper) .frost::after { background: rgba(var(--ink), 0.6); }
+  /* Fan or drying: the air drifts slowly sideways, no warmth and no cold. */
+  .mode-air .air { opacity: calc(0.5 * var(--glow, 1)); }
+  .mode-air .air i {
+    top: 0; left: -40%; right: -40%; height: 100%; transform: translateX(-12%);
+    background: linear-gradient(90deg, rgba(var(--ink), 0) 0%, rgba(var(--ink), 0.1) 30%, rgba(var(--ink), 0) 50%, rgba(var(--ink), 0.08) 75%, rgba(var(--ink), 0) 100%);
+    animation: drift 9s ease-in-out infinite;
+  }
+  @keyframes drift { 50% { transform: translateX(12%); } }
   .icon { position: absolute; left: 18px; top: 16px; width: 30px; height: 30px; color: var(--text-dim); transition: color 0.3s; }
   .icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .icon .mercury { stroke-width: 2.4; opacity: 0; }
@@ -170,7 +196,7 @@
   .text { position: absolute; left: 18px; right: 16px; bottom: 15px; display: flex; flex-direction: column; gap: 0; min-width: 0; }
   .name { font-size: var(--fs-m); line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .words { font-size: var(--fs-s); line-height: 1.25; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mode-heat .words, .mode-cool .words, .sliding .words { color: rgba(var(--ink), 0.88); }
+  .mode-heat .words, .mode-cool .words, .mode-frost .words, .sliding .words { color: rgba(var(--ink), 0.88); }
   .gone { opacity: 0.55; cursor: default; }
 
   .low .icon { top: 50%; left: 14px; width: 26px; height: 26px; transform: translateY(-50%); }
@@ -190,6 +216,7 @@
   :global(.look-paper) .mode-heat .icon, :global(.look-paper) .mode-cool .icon { color: rgb(var(--ink)); }
   :global(.look-paper) .name, :global(.look-paper) .words { background: var(--surface); align-self: flex-start; padding: 1px 4px; margin-left: -4px; max-width: calc(100% + 4px); }
   :global(.look-paper) .air i { animation: none; }
+  :global(.look-paper) .frost { background: radial-gradient(rgba(var(--ink), 0.28) 1px, transparent 1.4px) 0 0 / 5px 5px; box-shadow: none; -webkit-mask: linear-gradient(90deg, #000, transparent 30%, transparent 70%, #000); mask: linear-gradient(90deg, #000, transparent 30%, transparent 70%, #000); animation: none; }
   :global(.look-paper) .mode-rest .air { display: none; }
   :global(.look-paper) .low .air i { box-shadow: none; }
   :global(.look-paper) .inside { background: var(--surface); padding: 0 4px; }
@@ -201,5 +228,5 @@
   /* Light looks: the words sit over pale air, so they keep the ink color. */
   :global(.look-theme) .mode-heat .icon, :global(.look-daylight) .mode-heat .icon { color: rgb(var(--ink)); }
 
-  @media (prefers-reduced-motion: reduce) { .air i { animation: none !important; transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .air i, .frost { animation: none !important; transition: none; } }
 </style>
