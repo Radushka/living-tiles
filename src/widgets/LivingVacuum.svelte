@@ -39,7 +39,7 @@
   // A narrow tile (half a section on Radu's real dashboard cut "Living room" to "Living ro…") puts the floor as a
   // band over the words, the whole width of the tile, so the name keeps its room.
   const band = $derived(!low && w > 0 && w < 300 && h >= 104);
-  const fh = $derived(Math.max(0, band ? h - pad - 76 : h - pad * 2 - (low ? 0 : 4)));
+  const fh = $derived(Math.max(0, band ? h - pad - 60 : h - pad * 2 - (low ? 0 : 4)));
   const fw = $derived(Math.max(0, band ? w - pad * 2 : Math.min(w * (low ? 0.4 : 0.46), fh * 2.2)));
   const lanes = $derived(fh >= 64 ? 4 : 2);
   const r = $derived(Math.max(14, Math.min(36, (fh / lanes) * 1.12)));
@@ -109,7 +109,7 @@
   class:gone={!look.ok}
   class:low
   class:big
-  class:band
+  class:over={band}
   bind:clientWidth={w}
   bind:clientHeight={h}
   style={vars}
@@ -263,7 +263,9 @@
   .words { font-size: var(--fs-s); line-height: 1.25; color: var(--text-dim); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
   .mode-cleaning .words, .mode-error .words, .mode-returning .words { color: rgba(var(--ink), 0.88); }
   .gone { opacity: 0.55; cursor: default; }
-  .band .text { right: 18px; }
+  /* "over", not "band": the Paper look of the Sky card already styles a .band (Paper tiles grew on a real dashboard). */
+  .over .text { right: 18px; }
+  .over .words { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .low .text { left: 16px; bottom: auto; top: 50%; transform: translateY(-50%); }
   .low .name { font-size: 15px; }
   .low .words { font-size: 13px; display: block; white-space: nowrap; text-overflow: ellipsis; }
