@@ -9,13 +9,16 @@
   // real rooms. Tap starts or pauses it. Press and hold sends it home (or opens the details when it is home).
   // Only transforms and opacity move, so the floor costs the tablet almost nothing while the robot works.
   let {
-    entity, name, h24, now, battery, lastClean, call, more, tapAs, holdAs, own,
+    entity, name, h24, now, battery, charging, binFull, prev, lastClean, call, more, tapAs, holdAs, own,
   }: {
     entity: HassEntity | undefined;
     name: string;
     h24?: boolean;
     now: number;
     battery?: number;
+    charging?: boolean;
+    binFull?: boolean;
+    prev?: string;
     lastClean?: number;
     call: (domain: string, service: string, data: Record<string, unknown>) => Promise<unknown>;
     more?: () => void;
@@ -24,7 +27,7 @@
     own?: string;
   } = $props();
 
-  const look = $derived(vacuumLook(entity, now, h24, battery, lastClean));
+  const look = $derived(vacuumLook(entity, now, h24, battery, lastClean, { prev, charging, binFull }));
   let w = $state(0), h = $state(0);
   let hint = $state("");
   let holdTimer = 0, hintTimer = 0, done = false, startX = 0, startY = 0;

@@ -707,11 +707,30 @@ export function isGarage(...things: (HassEntity | undefined)[]): boolean {
 export function findBattery(vacId: string, states: HassEntities, places: Places): number | undefined {
   const own = Number(states[vacId]?.attributes.battery_level);
   if (states[vacId]?.attributes.battery_level != null && Number.isFinite(own)) return own;
-  const dev = places.entities?.[vacId]?.device_id;
-  if (!dev) return undefined;
-  const s = Object.values(states).find((e) => e.entity_id.startsWith("sensor.") && e.attributes.device_class === "battery" && places.entities?.[e.entity_id]?.device_id === dev);
+  const s = onDevice(vacId, states, places).find((e) => e.entity_id.startsWith("sensor.") && e.attributes.device_class === "battery");
   const v = Number(s?.state);
   return s && Number.isFinite(v) ? v : undefined;
+}
+
+const onDevice = (id: string, states: HassEntities, places: Places) => {
+  const dev = places.entities?.[id]?.device_id;
+  return dev ? Object.values(states).filter((e) => e.entity_id !== id && places.entities?.[e.entity_id]?.device_id === dev) : [];
+};
+
+/** What the robot's own device tells beside its state: whether it charges (a charging sensor, when it has one) and
+ *  whether its bin is full. Seen on a real Roomba (20 Dec 2026): binary_sensor.<name>_charging and _bin_full. */
+export function vacuumParts(vacId: string, states: HassEntities, places: Places): { battery?: number; charging?: boolean; binFull: boolean } {
+  const parts = onDevice(vacId, states, places).filter((e) => e.entity_id.startsWith("binary_sensor."));
+  const ch = parts.find((e) => e.attributes.device_class === "battery_charging" || /_charging$/.test(e.entity_id));
+  const bin = parts.find((e) => /(bin|dust ?bin|dustbin)_?full/i.test(e.entity_id) || /\bbin full\b/i.test(String(e.attributes.friendly_name ?? "")));
+  // Some robots say it in their own attributes instead (the Roomba does both: bin_full, status "Charging").
+  const a = states[vacId]?.attributes ?? {};
+  const said = typeof a.status === "string" ? a.status.toLowerCase() : "";
+  return {
+    battery: findBattery(vacId, states, places),
+    charging: ch && ch.state !== "unavailable" && ch.state !== "unknown" ? ch.state === "on" : said === "charging" ? true : undefined,
+    binFull: bin?.state === "on" || a.bin_full === true,
+  };
 }
 
 export type VacuumLook = {
@@ -731,8 +750,12 @@ export type VacuumLook = {
 // Home Assistant's vacuum features (VacuumEntityFeature).
 const VF = { PAUSE: 4, STOP: 8, RETURN_HOME: 16, START: 8192 };
 
-/** `lastClean` is when the last cleaning of today ended (from the day's history), when there was one. */
-export function vacuumLook(e: HassEntity | undefined, now = Date.now(), h24?: boolean, battery?: number, lastClean?: number): VacuumLook {
+/**
+ * `lastClean` is when the last cleaning of today ended (from the day's history), when there was one. `prev` is the
+ * state before this one. `charging` is the robot's own charging sensor, when it has one; `binFull` its bin sensor.
+ */
+export function vacuumLook(e: HassEntity | undefined, now = Date.now(), h24?: boolean, battery?: number, lastClean?: number,
+  more: { prev?: string; charging?: boolean; binFull?: boolean } = {}): VacuumLook {
   const none = { mode: "idle" as const, charging: false, cleaned: false, canStart: false, canPause: false, canHome: false, level: 0 as const };
   if (!e) return { ok: false, ...none, words: t("Not found") };
   if (e.state === "unavailable" || e.state === "unknown") return { ok: false, ...none, words: t("Not answering") };
@@ -743,7 +766,15 @@ export function vacuumLook(e: HassEntity | undefined, now = Date.now(), h24?: bo
   const cleaned = lastClean !== undefined;
   const at = (x: string | number) => sinceClock(x, new Date(now), h24);
   const base = { ok: true, ...can, charging: false, cleaned, level: 0 as 0 | 1 | 2 };
-  switch (e.state) {
+  // A Roomba on its dock flips between "docked" and "returning" for a few seconds (seen on a real one, 20 Dec 2026).
+  // A robot that was at its dock cannot be heading home, so the tile keeps it at the dock.
+  const state = e.state === "returning" && (more.prev === "docked" || more.prev === "returning") ? "docked" : e.state;
+  // Its own charging sensor wins; a full battery is not "Charging" even while the dock tops it up.
+  const charging = state === "docked" && (battery !== undefined && battery >= 100 ? false : more.charging ?? (battery !== undefined && battery < 97));
+  if (more.binFull && state !== "cleaning" && state !== "error")
+    return { ...base, mode: state === "docked" ? "docked" : state === "returning" ? "returning" : state === "paused" ? "paused" : "idle",
+      charging, words: t("Bin full, empty it"), level: 1 };
+  switch (state) {
     case "cleaning":
       return { ...base, mode: "cleaning", cleaned: false, words: mins < 1 ? t("Cleaning, just started") : t("Cleaning, {n} min in", { n: Math.round(mins) }) };
     case "returning":
@@ -753,7 +784,6 @@ export function vacuumLook(e: HassEntity | undefined, now = Date.now(), h24?: bo
     case "error":
       return { ...base, mode: "error", words: t("Stuck, needs a hand"), level: 2 };
     case "docked": {
-      const charging = battery !== undefined && battery < 97;
       if (cleaned) return { ...base, mode: "docked", charging, words: t("Cleaned today, done at {time}", { time: at(lastClean!) }) };
       if (charging) return { ...base, mode: "docked", charging, words: low ? t("Charging, battery low") : t("Charging") };
       return { ...base, mode: "docked", words: t("Ready to clean") };

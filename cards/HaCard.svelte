@@ -39,7 +39,7 @@
   import LivingVacuum from "../src/widgets/LivingVacuum.svelte";
   import { haIcon } from "./ha.svelte";
   import { mergedStyle, styleVars, runAction, namedIcon } from "./style";
-  import { cleanName, homeLineItems, climateRate, daySpans, hasDayRibbon, lightRgb, findDoor, findBattery } from "../src/lib/livingTiles";
+  import { cleanName, homeLineItems, climateRate, daySpans, hasDayRibbon, lightRgb, findDoor, vacuumParts } from "../src/lib/livingTiles";
   import DayRibbon from "../src/widgets/DayRibbon.svelte";
   import { untrack } from "svelte";
   import { t } from "../src/lib/i18n.svelte";
@@ -159,7 +159,14 @@
   });
   const spans = $derived(ribbonOn ? daySpans(past, domain, hass.now) : []);
   // Robot vacuum: its battery (its own, or the battery sensor on its device), and when its last cleaning of today ended.
-  const battery = $derived(kind === "vacuum" && config.entity ? findBattery(config.entity, hass.entities, hass.places) : undefined);
+  const parts = $derived(kind === "vacuum" && config.entity ? vacuumParts(config.entity, hass.entities, hass.places) : undefined);
+  // The state before this one, from the day's changes (a robot that was docked is not heading home).
+  const prevState = $derived.by(() => {
+    if (kind !== "vacuum" || !entity) return undefined;
+    const since = new Date(entity.last_changed).getTime();
+    for (let i = past.length - 1; i >= 0; i--) if (past[i].t < since - 500 && past[i].s !== entity.state) return past[i].s;
+    return undefined;
+  });
   const lastClean = $derived.by(() => {
     if (kind !== "vacuum") return undefined;
     const midnight = new Date(new Date(hass.now).toDateString()).getTime();
@@ -215,7 +222,7 @@
     {/if}
   {:else if kind === "vacuum"}
     {#if entity}
-      <LivingVacuum {entity} name={lightName} {h24} now={hass.now} {battery} {lastClean} call={callService} more={() => more(entity.entity_id)} {tapAs} {holdAs} {own} />
+      <LivingVacuum {entity} name={lightName} {h24} now={hass.now} battery={parts?.battery} charging={parts?.charging} binFull={parts?.binFull} prev={prevState} {lastClean} call={callService} more={() => more(entity.entity_id)} {tapAs} {holdAs} {own} />
     {:else}
       <div class="card"><span class="label">{t("Robot not found")}</span></div>
     {/if}

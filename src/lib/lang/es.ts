@@ -12,6 +12,7 @@ export default {
   "Waiting since {time}": "Esperando desde las {time}",
   "Sending it home": "Vuelve a la base",
   "Pausing…": "Pausando…",
+  "Bin full, empty it": "Depósito lleno, vacíalo",
   "Robot not found": "Robot no encontrado",
   "Actual {temp}°": "Real {temp}°",
   "Dark at {time}": "Oscuro a las {time}",

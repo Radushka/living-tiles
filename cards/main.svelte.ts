@@ -16,7 +16,7 @@ import { areaOf, type Places } from "../src/lib/livingTiles";
 import { i18n, supported } from "../src/lib/i18n.svelte";
 import words from "virtual:card-words";
 
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 
 type Hass = {
   states: HassEntities; connection: Connection; locale?: { language?: string; time_format?: string }; language?: string;
