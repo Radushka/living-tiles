@@ -1,6 +1,6 @@
 {
   "name": "living-tiles",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "description": "Living tiles: free Home Assistant cards from Dashboard Studio.",
   "license": "MIT",

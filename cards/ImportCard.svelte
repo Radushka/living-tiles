@@ -7,7 +7,7 @@
   // Try Living tiles (was "Import from Mushroom"; Radu 30 Nov: no finger pointing at another project): finds the dashboards whose cards can become Living tiles and makes a copy of each with Living tiles.
   // The original dashboard is never touched. Add this card once, press the button, then remove it.
   // The tiles this build has. A Mushroom card with no tile yet stays as it is.
-  const KNOWN = { light: true, shade: true, home: true, say: true, climate: true, lock: true, media: true };
+  const KNOWN = { light: true, shade: true, home: true, say: true, climate: true, lock: true, media: true, vacuum: true };
   let { look = "theme" }: { look?: string } = $props();
 
   type Board = { path: string | null; title: string; count: number; config?: Record<string, unknown>; done?: string; error?: string; busy?: boolean };

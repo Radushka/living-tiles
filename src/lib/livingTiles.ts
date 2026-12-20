@@ -24,6 +24,8 @@ const DEVICE_WORDS: Record<string, RegExp> = {
   cover: /\b(cover|shade|blinds?|roller|motor)\b/i,
   climate: /\b(thermostat|hvac|climate)\b/i,
   media_player: /\b(speakers?|media player|player)\b/i,
+  // A robot is named by its maker and model ("Roborock S8 Pro Ultra"); the room it cleans is the name a person says.
+  vacuum: /\b(robot vacuum|robot|vacuum( cleaner)?|cleaner|roomba|irobot|braava|roborock|ecovacs|deebot|dreame(bot)?|neato|shark( ?iq)?|narwal|eufy|robovac|[a-z]{1,2}\d{1,3}\+?|max|pro|ultra|plus|combo)(?!\w)/gi,
 };
 
 /**
@@ -693,4 +695,70 @@ export function isGarage(...things: (HassEntity | undefined)[]): boolean {
     if (cls === "garage_door" || cls === "garage") return true;
     return /garage/i.test(`${e.entity_id} ${e.attributes.friendly_name ?? ""}`);
   });
+}
+
+// ---- Robot vacuum ----
+// The Robot vacuum tile (20 Dec 2026, the first weekly tile): the tile is the floor. While the robot cleans, it crosses
+// the floor in lanes and leaves a cleaner trail; when it is home, it rests at its dock. Home Assistant gives no map, so
+// the floor is drawn, not the real rooms: the trail shows that work is being done, never where. Words in time
+// ("Cleaning, 18 min in", "Cleaned today, done at 10:12 AM", "Stuck, needs a hand"), never "docked".
+
+/** The battery of a robot: its own battery_level (older integrations), else a battery sensor on the same device. */
+export function findBattery(vacId: string, states: HassEntities, places: Places): number | undefined {
+  const own = Number(states[vacId]?.attributes.battery_level);
+  if (states[vacId]?.attributes.battery_level != null && Number.isFinite(own)) return own;
+  const dev = places.entities?.[vacId]?.device_id;
+  if (!dev) return undefined;
+  const s = Object.values(states).find((e) => e.entity_id.startsWith("sensor.") && e.attributes.device_class === "battery" && places.entities?.[e.entity_id]?.device_id === dev);
+  const v = Number(s?.state);
+  return s && Number.isFinite(v) ? v : undefined;
+}
+
+export type VacuumLook = {
+  ok: boolean;
+  mode: "cleaning" | "returning" | "docked" | "paused" | "idle" | "error";
+  /** Docked and filling its battery. */
+  charging: boolean;
+  /** It cleaned today (the floor stays clean on the tile). */
+  cleaned: boolean;
+  canStart: boolean;
+  canPause: boolean;
+  canHome: boolean;
+  words: string;
+  level: 0 | 1 | 2;
+};
+
+// Home Assistant's vacuum features (VacuumEntityFeature).
+const VF = { PAUSE: 4, STOP: 8, RETURN_HOME: 16, START: 8192 };
+
+/** `lastClean` is when the last cleaning of today ended (from the day's history), when there was one. */
+export function vacuumLook(e: HassEntity | undefined, now = Date.now(), h24?: boolean, battery?: number, lastClean?: number): VacuumLook {
+  const none = { mode: "idle" as const, charging: false, cleaned: false, canStart: false, canPause: false, canHome: false, level: 0 as const };
+  if (!e) return { ok: false, ...none, words: t("Not found") };
+  if (e.state === "unavailable" || e.state === "unknown") return { ok: false, ...none, words: t("Not answering") };
+  const f = Number(e.attributes.supported_features) || 0;
+  const can = { canStart: (f & VF.START) !== 0, canPause: (f & VF.PAUSE) !== 0, canHome: (f & VF.RETURN_HOME) !== 0 };
+  const mins = Math.max(0, (now - new Date(e.last_changed).getTime()) / 60_000);
+  const low = battery !== undefined && battery <= 15;
+  const cleaned = lastClean !== undefined;
+  const at = (x: string | number) => sinceClock(x, new Date(now), h24);
+  const base = { ok: true, ...can, charging: false, cleaned, level: 0 as 0 | 1 | 2 };
+  switch (e.state) {
+    case "cleaning":
+      return { ...base, mode: "cleaning", cleaned: false, words: mins < 1 ? t("Cleaning, just started") : t("Cleaning, {n} min in", { n: Math.round(mins) }) };
+    case "returning":
+      return { ...base, mode: "returning", words: low ? t("Heading home to charge") : t("Heading home") };
+    case "paused":
+      return { ...base, mode: "paused", words: mins < 1 ? t("Paused") : t("Paused {since} ago", { since: sinceWords(e.last_changed, now) }), level: mins >= 60 ? 1 : 0 };
+    case "error":
+      return { ...base, mode: "error", words: t("Stuck, needs a hand"), level: 2 };
+    case "docked": {
+      const charging = battery !== undefined && battery < 97;
+      if (cleaned) return { ...base, mode: "docked", charging, words: t("Cleaned today, done at {time}", { time: at(lastClean!) }) };
+      if (charging) return { ...base, mode: "docked", charging, words: low ? t("Charging, battery low") : t("Charging") };
+      return { ...base, mode: "docked", words: t("Ready to clean") };
+    }
+  }
+  // idle, or a state of its own: out of its dock and waiting.
+  return { ...base, mode: "idle", words: t("Waiting since {time}", { time: at(e.last_changed) }), level: mins >= 120 ? 1 : 0 };
 }

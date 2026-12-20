@@ -16,7 +16,7 @@ import { areaOf, type Places } from "../src/lib/livingTiles";
 import { i18n, supported } from "../src/lib/i18n.svelte";
 import words from "virtual:card-words";
 
-const VERSION = "1.0.2";
+const VERSION = "1.1.0";
 
 type Hass = {
   states: HassEntities; connection: Connection; locale?: { language?: string; time_format?: string }; language?: string;
@@ -56,7 +56,7 @@ const STYLE_LABELS: Record<string, string> = {
   picture_only: "Picture only (no words)", day_ribbon: "Day ribbon (when it was on today)", icon: "Icon", everywhere: "Use this style on all my tiles",
   actions: "Tap and hold", tap_action: "Tap", hold_action: "Press and hold", slide: "Slide across the tile to dim (or to set the temperature or the volume)",
 };
-const styleSection = (kind: "light" | "shade" | "say" | "home" | "climate" | "lock" | "media") => ({
+const styleSection = (kind: "light" | "shade" | "say" | "home" | "climate" | "lock" | "media" | "vacuum") => ({
   name: "style", type: "expandable", icon: "mdi:palette-outline",
   schema: [
     { name: "corners", selector: { number: { min: 0, max: 32, step: 2, mode: "slider", unit_of_measurement: "px" } } },
@@ -70,10 +70,10 @@ const styleSection = (kind: "light" | "shade" | "say" | "home" | "climate" | "lo
     { name: "everywhere", selector: { boolean: {} } },
   ],
 });
-const actionSection = (kind: "light" | "shade" | "say" | "climate" | "lock" | "media") => ({
+const actionSection = (kind: "light" | "shade" | "say" | "climate" | "lock" | "media" | "vacuum") => ({
   name: "actions", type: "expandable", flatten: true, icon: "mdi:gesture-tap",
   schema: [
-    { name: "tap_action", selector: { ui_action: { default_action: kind === "say" || kind === "climate" ? "more-info" : "toggle" } } },
+    { name: "tap_action", selector: { ui_action: { default_action: kind === "say" || kind === "climate" ? "more-info" : kind === "vacuum" ? "none" : "toggle" } } },
     // The Lock tile's hold is the unlock; it can be changed, but only on purpose.
     ...(kind !== "lock" ? [{ name: "hold_action", selector: { ui_action: { default_action: "more-info" } } }] : []),
     ...(kind === "light" || kind === "climate" || kind === "media" ? [{ name: "slide", default: true, selector: { boolean: {} } }] : []),
@@ -151,6 +151,7 @@ abstract class StudioCard extends HTMLElement {
     if (this.kind === "light" && config.entity && !config.entity.startsWith("light.")) throw new Error("The Light tile needs a light");
     if (this.kind === "lock" && config.entity && !config.entity.startsWith("lock.") && !config.entity.startsWith("binary_sensor.") && !config.entity.startsWith("cover.")) throw new Error("The Lock tile needs a lock, a door sensor or a garage door");
     if (this.kind === "media" && config.entity && !config.entity.startsWith("media_player.")) throw new Error("The Now playing tile needs a media player");
+    if (this.kind === "vacuum" && config.entity && !config.entity.startsWith("vacuum.")) throw new Error("The Robot vacuum tile needs a vacuum");
     if (this.kind === "climate" && config.entity && !config.entity.startsWith("climate.")) throw new Error("The Climate tile needs a thermostat");
     this.props.config = { ...config };
     // A tile set to "everywhere" shares its style with all the person's tiles that have none of their own.
@@ -431,6 +432,33 @@ class MediaTileElement extends StudioCard {
   }
 }
 
+const firstVacuum = (h: Hass) => {
+  const ids = Object.keys(h.states).filter((id) => id.startsWith("vacuum."));
+  return ids.find((id) => h.states[id].state === "cleaning") ?? ids[0];
+};
+
+// The Robot vacuum tile: the tile is the floor, and the robot cleans it lane by lane. Tap starts or pauses,
+// press and hold sends it home.
+class VacuumTileElement extends StudioCard {
+  kind = "vacuum" as const;
+  getCardSize() { return 2; }
+  getGridOptions() { return { columns: 6, rows: 2, min_columns: 3, min_rows: 1 }; }
+  static getStubConfig(h: Hass) { return { entity: firstVacuum(h), look: "glass" }; }
+  static getConfigForm() {
+    return {
+      schema: [
+        { name: "entity", required: true, selector: { entity: { domain: "vacuum" } } },
+        { name: "look", selector: { select: { mode: "dropdown", options: LOOK_OPTIONS } } },
+        { name: "name", selector: { text: {} } },
+        styleSection("vacuum"),
+        actionSection("vacuum"),
+        { name: "words", selector: { object: {} } },
+      ],
+      computeLabel: label({ entity: "Robot vacuum", name: "Name (optional; a clean name is made for you)", tap_action: "Tap (empty: start or pause)", hold_action: "Press and hold (empty: send it home)", words: "Your own words for each state (optional), like docked: Resting" }),
+    };
+  }
+}
+
 class ImportElement extends StudioCard {
   kind = "import" as const;
   getCardSize() { return 3; }
@@ -458,6 +486,7 @@ define("dashboard-studio-say-tile", SayTileElement);
 define("dashboard-studio-climate-tile", ClimateTileElement);
 define("dashboard-studio-lock-tile", LockTileElement);
 define("dashboard-studio-media-tile", MediaTileElement);
+define("dashboard-studio-vacuum-tile", VacuumTileElement);
 
 type CustomCard = { type: string; name: string; description: string; preview?: boolean; documentationURL?: string };
 const w = window as unknown as { customCards?: CustomCard[] };
@@ -471,6 +500,7 @@ for (const c of [
   { type: "dashboard-studio-climate-tile", name: "Climate tile (Dashboard Studio)", description: "Warmth rises in the tile while the room heats, and it tells you when the room will be cozy, like \"Cozy by 10 PM\". Slide to set." },
   { type: "dashboard-studio-lock-tile", name: "Lock and Door tile (Dashboard Studio)", description: "The tile is the door: it stands ajar when open, and the bolt shows when locked. Tap to lock, press and hold to unlock." },
   { type: "dashboard-studio-media-tile", name: "Now playing tile (Dashboard Studio)", description: "The cover's own colors fill the tile while the music plays. Plain words, like \"3 min left\". Slide across for the volume, tap to play or pause." },
+  { type: "dashboard-studio-vacuum-tile", name: "Robot vacuum tile (Dashboard Studio)", description: "The tile is the floor: the robot crosses it lane by lane and leaves a clean trail. Plain words, like \"Cleaning, 18 min in\". Tap to start or pause, press and hold to send it home." },
   { type: "dashboard-studio-import", name: "Try Living tiles (Dashboard Studio)", description: "Makes a copy of one of your dashboards with Living tiles in place of the cards they can replace. Your dashboard stays as it is." },
   { type: "dashboard-studio-home-line", name: "Home line (Dashboard Studio)", description: "One quiet line with only what needs you, like a door left open. Calm when all is well." },
 ])

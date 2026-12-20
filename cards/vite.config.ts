@@ -12,7 +12,7 @@ const SRC = here("../src/");
 
 // The texts the cards can show, in French, German and Spanish, taken from the Studio's word lists at build time.
 // The full lists are large; the cards need only a few dozen words.
-const WORD_FILES = ["widgets/SkyCard.svelte", "widgets/ClockCard.svelte", "widgets/SkyRibbon.svelte", "widgets/SkyRain.svelte", "lib/saverWeather.ts", "lib/when.ts", "lib/i18n.svelte.ts", "../cards/HaCard.svelte", "lib/livingTiles.ts", "widgets/LivingLight.svelte", "widgets/HomeLine.svelte", "widgets/LivingShade.svelte", "../cards/ImportCard.svelte", "widgets/SayTile.svelte", "widgets/LivingClimate.svelte", "widgets/LivingDoor.svelte", "widgets/LivingMedia.svelte", "../cards/EditorFooter.svelte"];
+const WORD_FILES = ["widgets/SkyCard.svelte", "widgets/ClockCard.svelte", "widgets/SkyRibbon.svelte", "widgets/SkyRain.svelte", "lib/saverWeather.ts", "lib/when.ts", "lib/i18n.svelte.ts", "../cards/HaCard.svelte", "lib/livingTiles.ts", "widgets/LivingLight.svelte", "widgets/HomeLine.svelte", "widgets/LivingShade.svelte", "../cards/ImportCard.svelte", "widgets/SayTile.svelte", "widgets/LivingClimate.svelte", "widgets/LivingDoor.svelte", "widgets/LivingMedia.svelte", "widgets/LivingVacuum.svelte", "../cards/EditorFooter.svelte"];
 function cardWords(): Plugin {
   const keys = new Set<string>();
   for (const f of WORD_FILES) for (const m of readFileSync(SRC + f, "utf8").matchAll(/\bt\(\s*(?:[^"()]*\?\s*)?"((?:[^"\\]|\\.)+)"(?:\s*:\s*"((?:[^"\\]|\\.)+)")?/g)) {

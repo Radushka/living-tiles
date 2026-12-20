@@ -13,6 +13,7 @@ const TILE = {
   climate: "custom:dashboard-studio-climate-tile",
   lock: "custom:dashboard-studio-lock-tile",
   media: "custom:dashboard-studio-media-tile",
+  vacuum: "custom:dashboard-studio-vacuum-tile",
 };
 
 /** The tile types this build knows; a mapping to a tile that is not built yet is skipped. */
@@ -37,6 +38,7 @@ function tileFor(c: AnyCard, look: string, known: Known): AnyCard | undefined {
   if (kind === "climate-card" && domain === "climate" && known.climate) return sized({ type: TILE.climate, entity, look, ...name });
   if (kind === "lock-card" && domain === "lock" && known.lock) return sized({ type: TILE.lock, entity, look, ...name });
   if (kind === "media-player-card" && domain === "media_player" && known.media) return sized({ type: TILE.media, entity, look, ...name });
+  if (kind === "vacuum-card" && domain === "vacuum" && known.vacuum) return sized({ type: TILE.vacuum, entity, look, ...name });
   if (kind === "template-card" && entity && known.say) return sized({ type: TILE.say, entity, look, ...name });
   // Any other single-device Mushroom card (entity, lock, person, alarm, vacuum…) says its device in one sentence.
   if (entity && known.say && ["entity-card", "lock-card", "person-card", "vacuum-card", "fan-card", "humidifier-card", "media-player-card", "update-card", "select-card", "number-card", "alarm-control-panel-card"].includes(kind))
@@ -58,7 +60,7 @@ export function fromMushroom(config: Record<string, unknown>, look = "theme", kn
     if (!v || typeof v !== "object") return v;
     const c = v as AnyCard;
     // Home Assistant's own Tile card took Mushroom's look; a tile for a light, a shade or a thermostat becomes a Living tile too.
-    const TILE_AS: Record<string, string> = { light: "custom:mushroom-light-card", cover: "custom:mushroom-cover-card", climate: "custom:mushroom-climate-card", media_player: "custom:mushroom-media-player-card" };
+    const TILE_AS: Record<string, string> = { light: "custom:mushroom-light-card", cover: "custom:mushroom-cover-card", climate: "custom:mushroom-climate-card", media_player: "custom:mushroom-media-player-card", vacuum: "custom:mushroom-vacuum-card" };
     if (c.type === "tile" && TILE_AS[domainOf(c.entity)]) {
       const t = tileFor({ ...c, type: TILE_AS[domainOf(c.entity)] }, look, known);
       if (t) {

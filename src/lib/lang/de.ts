@@ -1,5 +1,18 @@
 // The de words the cards use, taken from the Dashboard Studio word list.
 export default {
+  "Cleaning, just started": "Reinigt, gerade gestartet",
+  "Cleaning, {n} min in": "Reinigt seit {n} Min.",
+  "Heading home to charge": "Fährt zum Laden heim",
+  "Heading home": "Fährt nach Hause",
+  "Stuck, needs a hand": "Steckt fest, braucht Hilfe",
+  "Cleaned today, done at {time}": "Heute gereinigt, fertig um {time}",
+  "Charging, battery low": "Lädt, Akku schwach",
+  "Charging": "Lädt",
+  "Ready to clean": "Bereit zum Reinigen",
+  "Waiting since {time}": "Wartet seit {time}",
+  "Sending it home": "Fährt nach Hause",
+  "Pausing…": "Pausiert…",
+  "Robot not found": "Roboter nicht gefunden",
   "Actual {temp}°": "Tatsächlich {temp}°",
   "Dark at {time}": "Dunkel um {time}",
   "Eclipse {time}": "Finsternis um {time}",

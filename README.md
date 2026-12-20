@@ -13,10 +13,11 @@ Free cards for Home Assistant dashboards. A tile that shows the thing itself, in
 3. **Climate tile.** Warmth rises in the tile while the room heats. It tells you when the room will be comfortable, like "Cozy by 10 PM".
 4. **Lock and Door tile.** The tile is the door. "Open 12 min" instead of "on". Tap to lock, press and hold to unlock. Garage doors roll up.
 5. **Now playing tile.** The album cover's own colors fill the tile while music plays. It says "3 min left" instead of showing a progress bar.
-6. **Say tile.** Pick any device and the tile writes its own sentence, like "Air is getting stale". No templates needed.
-7. **Home line.** One quiet line with only what needs you, like a door left open or a leak. When all is well, it says "Everything is calm".
-8. **Sky card and Window clock.** The coming hours painted as real sky, and a clock that is a window on the sky right now.
-9. **Try Living tiles.** Makes a copy of one of your dashboards with Living tiles in place of the cards they can replace. Your dashboard stays as it is.
+6. **Robot vacuum tile.** The tile is the floor. The robot crosses it lane by lane and leaves a clean trail. At home it rests at its dock. It says "Cleaning, 18 min in" or "Cleaned today, done at 10:12 AM". Tap to start or pause, press and hold to send it home.
+7. **Say tile.** Pick any device and the tile writes its own sentence, like "Air is getting stale". No templates needed.
+8. **Home line.** One quiet line with only what needs you, like a door left open or a leak. When all is well, it says "Everything is calm".
+9. **Sky card and Window clock.** The coming hours painted as real sky, and a clock that is a window on the sky right now.
+10. **Try Living tiles.** Makes a copy of one of your dashboards with Living tiles in place of the cards they can replace. Your dashboard stays as it is.
 
 A few things that make them different:
 
@@ -64,6 +65,18 @@ look: glass
 ```
 
 Curtains part from the middle. Words like "Half open, dark outside" or "Open, sunset 4:47 PM".
+
+## Robot vacuum tile
+
+![Robot vacuum tile](images/robot-vacuum.gif)
+
+```yaml
+type: custom:dashboard-studio-vacuum-tile
+entity: vacuum.roomba
+look: glass
+```
+
+The floor it cleaned today stays clean. "Charging" while it fills its battery, and "Stuck, needs a hand" with a red edge when it needs you. The battery comes from the robot or from the battery sensor on its device. Robot names drop the maker and the model, so a robot in the Kitchen is called "Kitchen".
 
 ## Say tile
 

@@ -23,7 +23,7 @@
     /** Now playing tile: "room" (the default, a clean name from the room) or "speaker" (the speaker's own name). */
     name_from?: "room" | "speaker";
   };
-  export type CardKind = "sky" | "clock" | "light" | "home" | "shade" | "import" | "say" | "climate" | "lock" | "media";
+  export type CardKind = "sky" | "clock" | "light" | "home" | "shade" | "import" | "say" | "climate" | "lock" | "media" | "vacuum";
 </script>
 
 <script lang="ts">
@@ -36,9 +36,10 @@
   import LivingClimate from "../src/widgets/LivingClimate.svelte";
   import LivingDoor from "../src/widgets/LivingDoor.svelte";
   import LivingMedia from "../src/widgets/LivingMedia.svelte";
+  import LivingVacuum from "../src/widgets/LivingVacuum.svelte";
   import { haIcon } from "./ha.svelte";
   import { mergedStyle, styleVars, runAction, namedIcon } from "./style";
-  import { cleanName, homeLineItems, climateRate, daySpans, hasDayRibbon, lightRgb, findDoor } from "../src/lib/livingTiles";
+  import { cleanName, homeLineItems, climateRate, daySpans, hasDayRibbon, lightRgb, findDoor, findBattery } from "../src/lib/livingTiles";
   import DayRibbon from "../src/widgets/DayRibbon.svelte";
   import { untrack } from "svelte";
   import { t } from "../src/lib/i18n.svelte";
@@ -49,7 +50,7 @@
   // One free card on a Home Assistant dashboard, in one of the Studio's free looks. The card brings its own
   // surface, so it looks the same on any Home Assistant theme, light or dark.
   let { kind, config, h24, free, preview, id }: { kind: CardKind; config: CardConfig; h24?: boolean; free?: boolean; preview?: boolean; id?: string } = $props();
-  const living = $derived(kind === "light" || kind === "home" || kind === "shade" || kind === "import" || kind === "say" || kind === "climate" || kind === "lock" || kind === "media");
+  const living = $derived(kind === "light" || kind === "home" || kind === "shade" || kind === "import" || kind === "say" || kind === "climate" || kind === "lock" || kind === "media" || kind === "vacuum");
   $effect(() => { if (living) tick(); });
 
   const CREDIT = "https://lukaps.com/dashboardstudio/?from=";
@@ -82,7 +83,7 @@
   const weatherNow = $derived(kind === "shade" ? (config.weather ? hass.entities[config.weather] : Object.values(hass.entities).find((e) => e.entity_id.startsWith("weather."))) : undefined);
   // The Now playing tile can show the speaker's own name instead of the room ("name_from: speaker").
   const speakerOwn = $derived(kind === "media" && config.name_from === "speaker" && entity && !config.name ? String(entity.attributes.friendly_name ?? "").trim() : "");
-  const lightName0 = $derived((kind === "light" || kind === "shade" || kind === "say" || kind === "climate" || kind === "lock" || kind === "media") && entity ? cleanName(entity, hass.places, config.name) : config.name ?? "");
+  const lightName0 = $derived((kind === "light" || kind === "shade" || kind === "say" || kind === "climate" || kind === "lock" || kind === "media" || kind === "vacuum") && entity ? cleanName(entity, hass.places, config.name) : config.name ?? "");
   const lightName = $derived(speakerOwn || lightName0);
   const line = $derived(kind === "home" ? homeLineItems(hass.entities, hass.places, { only: config.entities, skip: config.exclude, now: hass.now }) : []);
   // Room glow hint (edit mode only): three or more Light tiles from one room. The first of them says, once, that the
@@ -114,7 +115,7 @@
   let fetchedFor = "";
   const domain = $derived(config.entity?.split(".")[0] ?? "");
   const ribbonOn = $derived(kind !== "shade" && kind !== "home" && kind !== "import" && style.day_ribbon !== false && hasDayRibbon(domain));
-  const wantsPast = $derived(kind === "climate" || ribbonOn);
+  const wantsPast = $derived(kind === "climate" || kind === "vacuum" || ribbonOn);
   const today = $derived(new Date(hass.now).toDateString());
   $effect(() => {
     const id = wantsPast ? config.entity : undefined;
@@ -157,6 +158,15 @@
     return pts.length ? climateRate([...pts, { t: hass.now, v: pts[pts.length - 1].v }]) : undefined;
   });
   const spans = $derived(ribbonOn ? daySpans(past, domain, hass.now) : []);
+  // Robot vacuum: its battery (its own, or the battery sensor on its device), and when its last cleaning of today ended.
+  const battery = $derived(kind === "vacuum" && config.entity ? findBattery(config.entity, hass.entities, hass.places) : undefined);
+  const lastClean = $derived.by(() => {
+    if (kind !== "vacuum") return undefined;
+    const midnight = new Date(new Date(hass.now).toDateString()).getTime();
+    let end: number | undefined;
+    for (let i = 1; i < past.length; i++) if (past[i - 1].s === "cleaning" && past[i].s !== "cleaning" && past[i].t >= midnight) end = past[i].t;
+    return end;
+  });
   const ribbonRgb = $derived(kind === "light" && entity ? lightRgb(entity).join(", ") : undefined);
   function tap(e: MouseEvent) {
     if (living) return;
@@ -203,6 +213,12 @@
     {:else}
       <div class="card"><span class="label">{t("Speaker not found")}</span></div>
     {/if}
+  {:else if kind === "vacuum"}
+    {#if entity}
+      <LivingVacuum {entity} name={lightName} {h24} now={hass.now} {battery} {lastClean} call={callService} more={() => more(entity.entity_id)} {tapAs} {holdAs} {own} />
+    {:else}
+      <div class="card"><span class="label">{t("Robot not found")}</span></div>
+    {/if}
   {:else if kind === "import"}
     <ImportCard look={config.tiles_look ?? "theme"} />
   {:else if kind === "home"}
@@ -245,7 +261,7 @@
     font-family: var(--font); color: var(--text); -webkit-font-smoothing: antialiased;
   }
   /* Tiles sit many to a page, so Glass is a calm dark glass on them; the colored glass stays for the big cards. */
-  .look-glass.kind-light, .look-glass.kind-home, .look-glass.kind-shade, .look-glass.kind-say, .look-glass.kind-climate, .look-glass.kind-lock, .look-glass.kind-media { --surface: linear-gradient(160deg, #1d2333 0%, #141824 100%); }
+  .look-glass.kind-light, .look-glass.kind-home, .look-glass.kind-shade, .look-glass.kind-say, .look-glass.kind-climate, .look-glass.kind-lock, .look-glass.kind-media, .look-glass.kind-vacuum { --surface: linear-gradient(160deg, #1d2333 0%, #141824 100%); }
   /* My style: word size scales the words of a tile; picture only leaves the picture. */
   .ds:not(.kind-sky):not(.kind-clock) :global(.living .text) { zoom: var(--word-scale, 1); }
   .ds:not(.kind-sky):not(.kind-clock) :global(.home-line) { font-size: calc(var(--fs-m) * var(--word-scale, 1)); }
@@ -256,7 +272,7 @@
   .pic-only :global(.living .icon) { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 40px; height: 40px; --mdc-icon-size: 40px; }
   .pic-only.kind-shade :global(.living .icon) { display: none; }
   /* With no height from the dashboard, a tile takes its usual size: two rows for a tile, one for the Home line. */
-  .free-height.kind-light, .free-height.kind-shade, .free-height.kind-say, .free-height.kind-climate, .free-height.kind-lock, .free-height.kind-media { min-height: 112px; }
+  .free-height.kind-light, .free-height.kind-shade, .free-height.kind-say, .free-height.kind-climate, .free-height.kind-lock, .free-height.kind-media, .free-height.kind-vacuum { min-height: 112px; }
   .free-height.kind-home { min-height: 56px; }
   .look-monochrome { --surface: #0b0b0c; --accent: #fff; --text-dim: rgba(255, 255, 255, 0.55); --edge: inset 0 0 0 1px rgba(255, 255, 255, 0.09); --shadow: none; }
   .look-monochrome :global(.sky), .look-monochrome :global(.orb), .look-monochrome :global(.puff) { filter: grayscale(1); }
