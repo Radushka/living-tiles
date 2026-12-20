@@ -36,8 +36,11 @@
   const big = $derived(h >= 170 && w >= 260);
   // The floor: on the right of the tile, as wide as the words allow.
   const pad = $derived(low ? 9 : big ? 22 : 16);
-  const fh = $derived(Math.max(0, h - pad * 2 - (low ? 0 : 4)));
-  const fw = $derived(Math.max(0, Math.min(w * (low ? 0.4 : 0.46), fh * 2.2)));
+  // A narrow tile (half a section on Radu's real dashboard cut "Living room" to "Living ro…") puts the floor as a
+  // band over the words, the whole width of the tile, so the name keeps its room.
+  const band = $derived(!low && w > 0 && w < 300 && h >= 104);
+  const fh = $derived(Math.max(0, band ? h - pad - 76 : h - pad * 2 - (low ? 0 : 4)));
+  const fw = $derived(Math.max(0, band ? w - pad * 2 : Math.min(w * (low ? 0.4 : 0.46), fh * 2.2)));
   const lanes = $derived(fh >= 64 ? 4 : 2);
   const r = $derived(Math.max(14, Math.min(36, (fh / lanes) * 1.12)));
   // The robot is a little wider than a lane, as a real one overlaps its passes; it stays inside the floor.
@@ -106,6 +109,7 @@
   class:gone={!look.ok}
   class:low
   class:big
+  class:band
   bind:clientWidth={w}
   bind:clientHeight={h}
   style={vars}
@@ -259,6 +263,7 @@
   .words { font-size: var(--fs-s); line-height: 1.25; color: var(--text-dim); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
   .mode-cleaning .words, .mode-error .words, .mode-returning .words { color: rgba(var(--ink), 0.88); }
   .gone { opacity: 0.55; cursor: default; }
+  .band .text { right: 18px; }
   .low .text { left: 16px; bottom: auto; top: 50%; transform: translateY(-50%); }
   .low .name { font-size: 15px; }
   .low .words { font-size: 13px; display: block; white-space: nowrap; text-overflow: ellipsis; }
@@ -266,9 +271,9 @@
   .big .name { font-size: 22px; }
   .big .words { font-size: 16px; }
 
-  /* Paper: ink lines. The clean lanes are hatched, the robot is an ink ring. */
+  /* Paper: ink lines. The clean lanes are lined (lines along the lane, so they stay even while a lane grows), the robot is an ink ring. */
   :global(.look-paper) .floor { box-shadow: inset 0 0 0 1.5px rgb(var(--ink)); background: none; }
-  :global(.look-paper) .lane i, :global(.look-paper) .lane i.l1, :global(.look-paper) .lane i.l3 { background: repeating-linear-gradient(135deg, rgba(var(--ink), 0.32) 0 1px, transparent 1px 5px); }
+  :global(.look-paper) .lane i, :global(.look-paper) .lane i.l1, :global(.look-paper) .lane i.l3 { background: repeating-linear-gradient(180deg, rgba(var(--ink), 0.34) 0 1px, transparent 1px 4px); }
   :global(.look-paper) .body { background: var(--surface); box-shadow: inset 0 0 0 1.5px rgb(var(--ink)); }
   :global(.look-paper) .turret { background: none; box-shadow: inset 0 0 0 1.2px rgb(var(--ink)); }
   :global(.look-paper) .turret i, :global(.look-paper) .dock { background: rgb(var(--ink)); }
