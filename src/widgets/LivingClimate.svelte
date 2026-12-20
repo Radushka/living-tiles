@@ -111,6 +111,7 @@
   tabindex="0"
 >
   <div class="air"><i></i></div>
+  {#if look.mode === "heat" || look.mode === "cool"}<div class="haze" aria-hidden="true"><b></b><b></b><b></b></div>{/if}
   {#if look.mode === "frost"}<div class="frost" aria-hidden="true"></div>{/if}
   {#if icon}
     <span class="icon own" aria-hidden="true" use:icon={entity}></span>
@@ -150,11 +151,31 @@
     top: 0; bottom: auto; transform: translateY(calc((var(--reach) - 1) * 100%));
     background: linear-gradient(180deg, rgba(var(--cold), 0.7), rgba(var(--cold), 0.28) 45%, rgba(var(--cold), 0) 100%);
   }
-  /* While it works, the warmth breathes upward very slowly, like warm air over a radiator. */
-  .mode-heat .air i { animation: rise 7s ease-in-out infinite; }
-  .mode-cool .air i { animation: fall 7s ease-in-out infinite; }
-  @keyframes rise { 50% { transform: translateY(calc((1 - var(--reach)) * 100% - 6%)); } }
-  @keyframes fall { 50% { transform: translateY(calc((var(--reach) - 1) * 100% + 6%)); } }
+  /* Air you can see: while the heat runs, soft warm haze rises from the floor and fades where the warmth reaches, so
+     the haze stops at the set point; it climbs higher as the room nears its target. While cooling, cool haze settles
+     from above. When the room rests, nothing moves. Each wisp is a soft patch on a layer taller than the tile (so no edge ever shows); only transform
+     and opacity move, so it costs almost nothing on a wall tablet. */
+  .haze { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .haze b {
+    position: absolute; left: 0; right: 0; top: 0; height: 150%; opacity: 0; will-change: transform, opacity;
+    background: radial-gradient(34% 15% at var(--x, 30%) 66.7%, rgba(var(--warm), 0.5), rgba(var(--warm), 0) 100%);
+    animation: wisp 11s cubic-bezier(0.3, 0, 0.6, 1) infinite;
+  }
+  .haze b:nth-child(2) { --x: 68%; animation-delay: -3.7s; animation-duration: 12.5s; }
+  .haze b:nth-child(3) { --x: 46%; animation-delay: -7.4s; animation-duration: 10s; }
+  @keyframes wisp {
+    0% { opacity: 0; transform: translateY(5%) scaleX(0.8); }
+    25% { opacity: 1; }
+    80% { opacity: 0.35; }
+    100% { opacity: 0; transform: translateY(calc((var(--reach) * -100% + 14%) / 1.5)) scaleX(1.3); }
+  }
+  .mode-cool .haze b { top: -50%; background: radial-gradient(34% 15% at var(--x, 30%) 33.3%, rgba(var(--cold), 0.5), rgba(var(--cold), 0) 100%); animation-name: settle; }
+  @keyframes settle {
+    0% { opacity: 0; transform: translateY(-5%) scaleX(0.8); }
+    25% { opacity: 1; }
+    80% { opacity: 0.35; }
+    100% { opacity: 0; transform: translateY(calc((var(--reach) * 100% - 14%) / 1.5)) scaleX(1.3); }
+  }
 
   /* Defrosting: a soft frost edge creeps in from both sides and breathes, like ice on a window. It goes as soon as
      the heat pump heats again. Only opacity moves. */
@@ -216,6 +237,8 @@
   :global(.look-paper) .mode-heat .icon, :global(.look-paper) .mode-cool .icon { color: rgb(var(--ink)); }
   :global(.look-paper) .name, :global(.look-paper) .words { background: var(--surface); align-self: flex-start; padding: 1px 4px; margin-left: -4px; max-width: calc(100% + 4px); }
   :global(.look-paper) .air i { animation: none; }
+  /* Paper keeps its hatching still: no haze on paper. */
+  :global(.look-paper) .haze { display: none; }
   :global(.look-paper) .frost { background: radial-gradient(rgba(var(--ink), 0.28) 1px, transparent 1.4px) 0 0 / 5px 5px; box-shadow: none; -webkit-mask: linear-gradient(90deg, #000, transparent 30%, transparent 70%, #000); mask: linear-gradient(90deg, #000, transparent 30%, transparent 70%, #000); animation: none; }
   :global(.look-paper) .mode-rest .air { display: none; }
   :global(.look-paper) .low .air i { box-shadow: none; }
@@ -223,10 +246,11 @@
   /* Monochrome: the air is white light, never colored. */
   :global(.look-monochrome) .living { --warm: 255, 255, 255; --cold: 255, 255, 255; }
   :global(.look-monochrome) .mode-heat .air, :global(.look-monochrome) .mode-cool .air { opacity: 0.4; }
+  :global(.look-monochrome) .haze { opacity: 0.45; }
   /* Daylight is already sky blue: cool air shows as white frost from above. */
   :global(.look-daylight) .living { --cold: 255, 255, 255; }
   /* Light looks: the words sit over pale air, so they keep the ink color. */
   :global(.look-theme) .mode-heat .icon, :global(.look-daylight) .mode-heat .icon { color: rgb(var(--ink)); }
 
-  @media (prefers-reduced-motion: reduce) { .air i, .frost { animation: none !important; transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .air i, .frost { animation: none !important; transition: none; } .haze { display: none; } }
 </style>
