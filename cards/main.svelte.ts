@@ -16,7 +16,7 @@ import { areaOf, type Places } from "../src/lib/livingTiles";
 import { i18n, supported } from "../src/lib/i18n.svelte";
 import words from "virtual:card-words";
 
-const VERSION = "1.1.4";
+const VERSION = "1.2.0";
 
 type Hass = {
   states: HassEntities; connection: Connection; locale?: { language?: string; time_format?: string }; language?: string;
@@ -54,9 +54,9 @@ const LABELS: Record<string, string> = {
 const STYLE_LABELS: Record<string, string> = {
   style: "My style", corners: "Corners (0 is square)", glow: "Glow", accent: "Accent color", word_size: "Word size",
   picture_only: "Picture only (no words)", day_ribbon: "Day ribbon (when it was on today)", icon: "Icon", everywhere: "Use this style on all my tiles",
-  actions: "Tap and hold", tap_action: "Tap", hold_action: "Press and hold", slide: "Slide across the tile to dim (or to set the temperature or the volume)",
+  actions: "Tap and hold", tap_action: "Tap", hold_action: "Press and hold", slide: "Slide across the tile to dim (or to set the temperature, the volume or the fan's speed)",
 };
-const styleSection = (kind: "light" | "shade" | "say" | "home" | "climate" | "lock" | "media" | "vacuum") => ({
+const styleSection = (kind: "light" | "shade" | "say" | "home" | "climate" | "lock" | "media" | "vacuum" | "fan") => ({
   name: "style", type: "expandable", icon: "mdi:palette-outline",
   schema: [
     { name: "corners", selector: { number: { min: 0, max: 32, step: 2, mode: "slider", unit_of_measurement: "px" } } },
@@ -70,13 +70,13 @@ const styleSection = (kind: "light" | "shade" | "say" | "home" | "climate" | "lo
     { name: "everywhere", selector: { boolean: {} } },
   ],
 });
-const actionSection = (kind: "light" | "shade" | "say" | "climate" | "lock" | "media" | "vacuum") => ({
+const actionSection = (kind: "light" | "shade" | "say" | "climate" | "lock" | "media" | "vacuum" | "fan") => ({
   name: "actions", type: "expandable", flatten: true, icon: "mdi:gesture-tap",
   schema: [
     { name: "tap_action", selector: { ui_action: { default_action: kind === "say" || kind === "climate" ? "more-info" : kind === "vacuum" ? "none" : "toggle" } } },
     // The Lock tile's hold is the unlock; it can be changed, but only on purpose.
     ...(kind !== "lock" ? [{ name: "hold_action", selector: { ui_action: { default_action: "more-info" } } }] : []),
-    ...(kind === "light" || kind === "climate" || kind === "media" ? [{ name: "slide", default: true, selector: { boolean: {} } }] : []),
+    ...(kind === "light" || kind === "climate" || kind === "media" || kind === "fan" ? [{ name: "slide", default: true, selector: { boolean: {} } }] : []),
   ],
 });
 const label = (own: Record<string, string>) => (s: { name: string }) => own[s.name] ?? STYLE_LABELS[s.name] ?? LABELS[s.name];
@@ -152,6 +152,7 @@ abstract class StudioCard extends HTMLElement {
     if (this.kind === "lock" && config.entity && !config.entity.startsWith("lock.") && !config.entity.startsWith("binary_sensor.") && !config.entity.startsWith("cover.")) throw new Error("The Lock tile needs a lock, a door sensor or a garage door");
     if (this.kind === "media" && config.entity && !config.entity.startsWith("media_player.")) throw new Error("The Now playing tile needs a media player");
     if (this.kind === "vacuum" && config.entity && !config.entity.startsWith("vacuum.")) throw new Error("The Robot vacuum tile needs a vacuum");
+    if (this.kind === "fan" && config.entity && !config.entity.startsWith("fan.")) throw new Error("The Fan tile needs a fan");
     if (this.kind === "climate" && config.entity && !config.entity.startsWith("climate.")) throw new Error("The Climate tile needs a thermostat");
     this.props.config = { ...config };
     // A tile set to "everywhere" shares its style with all the person's tiles that have none of their own.
@@ -459,6 +460,34 @@ class VacuumTileElement extends StudioCard {
   }
 }
 
+// The fan running right now, else the first one.
+const firstFan = (h: Hass) => {
+  const ids = Object.keys(h.states).filter((id) => id.startsWith("fan."));
+  return ids.find((id) => h.states[id].state === "on") ?? ids[0];
+};
+
+// The Fan tile: the blades turn as fast as the real fan. Slide across to set the speed, tap to turn it on or off.
+class FanTileElement extends StudioCard {
+  kind = "fan" as const;
+  getCardSize() { return 2; }
+  getGridOptions() { return { columns: 6, rows: 2, min_columns: 3, min_rows: 1 }; }
+  static getStubConfig(h: Hass) { return { entity: firstFan(h), look: "glass" }; }
+  static getConfigForm() {
+    return {
+      schema: [
+        { name: "entity", required: true, selector: { entity: { domain: "fan" } } },
+        { name: "look", selector: { select: { mode: "dropdown", options: LOOK_OPTIONS } } },
+        { name: "name", selector: { text: {} } },
+        { name: "fan_type", default: "auto", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: "Find it by itself" }, { value: "ceiling", label: "Ceiling fan" }, { value: "standing", label: "Standing or desk fan" }] } } },
+        styleSection("fan"),
+        actionSection("fan"),
+        { name: "words", selector: { object: {} } },
+      ],
+      computeLabel: label({ entity: "Fan", name: "Name (optional; a clean name is made for you)", fan_type: "Kind of fan", words: "Your own words for each state (optional), like off: Quiet night" }),
+    };
+  }
+}
+
 class ImportElement extends StudioCard {
   kind = "import" as const;
   getCardSize() { return 3; }
@@ -487,6 +516,7 @@ define("dashboard-studio-climate-tile", ClimateTileElement);
 define("dashboard-studio-lock-tile", LockTileElement);
 define("dashboard-studio-media-tile", MediaTileElement);
 define("dashboard-studio-vacuum-tile", VacuumTileElement);
+define("dashboard-studio-fan-tile", FanTileElement);
 
 type CustomCard = { type: string; name: string; description: string; preview?: boolean; documentationURL?: string };
 const w = window as unknown as { customCards?: CustomCard[] };
@@ -501,6 +531,7 @@ for (const c of [
   { type: "dashboard-studio-lock-tile", name: "Lock and Door tile (Dashboard Studio)", description: "The tile is the door: it stands ajar when open, and the bolt shows when locked. Tap to lock, press and hold to unlock." },
   { type: "dashboard-studio-media-tile", name: "Now playing tile (Dashboard Studio)", description: "The cover's own colors fill the tile while the music plays. Plain words, like \"3 min left\". Slide across for the volume, tap to play or pause." },
   { type: "dashboard-studio-vacuum-tile", name: "Robot vacuum tile (Dashboard Studio)", description: "The tile is the floor: the robot crosses it lane by lane and leaves a clean trail. Plain words, like \"Cleaning, 18 min in\". Tap to start or pause, press and hold to send it home." },
+  { type: "dashboard-studio-fan-tile", name: "Fan tile (Dashboard Studio)", description: "The blades turn as fast as your fan, speed up and coast down like the real one, and sway when it oscillates. Plain words, like \"Medium, swaying\". Slide across to set the speed, tap to turn it on or off." },
   { type: "dashboard-studio-import", name: "Try Living tiles (Dashboard Studio)", description: "Makes a copy of one of your dashboards with Living tiles in place of the cards they can replace. Your dashboard stays as it is." },
   { type: "dashboard-studio-home-line", name: "Home line (Dashboard Studio)", description: "One quiet line with only what needs you, like a door left open. Calm when all is well." },
 ])

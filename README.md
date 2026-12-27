@@ -14,10 +14,11 @@ Free cards for Home Assistant dashboards. A tile that shows the thing itself, in
 4. **Lock and Door tile.** The tile is the door. "Open 12 min" instead of "on". Tap to lock, press and hold to unlock. Garage doors roll up.
 5. **Now playing tile.** The album cover's own colors fill the tile while music plays. It says "3 min left" instead of showing a progress bar.
 6. **Robot vacuum tile.** The tile is the floor. The robot crosses it lane by lane and leaves a clean trail. At home it rests at its dock. It says "Cleaning, 18 min in" or "Cleaned today, done at 10:12 AM". Tap to start or pause, press and hold to send it home.
-7. **Say tile.** Pick any device and the tile writes its own sentence, like "Air is getting stale". No templates needed.
-8. **Home line.** One quiet line with only what needs you, like a door left open or a leak. When all is well, it says "Everything is calm".
-9. **Sky card and Window clock.** The coming hours painted as real sky, and a clock that is a window on the sky right now.
-10. **Try Living tiles.** Makes a copy of one of your dashboards with Living tiles in place of the cards they can replace. Your dashboard stays as it is.
+7. **Fan tile.** The tile is the fan. Its blades turn as fast as the real fan, a standing fan sways, a ceiling fan turns backwards when reversed. Slide across to set the speed, tap to turn on or off.
+8. **Say tile.** Pick any device and the tile writes its own sentence, like "Air is getting stale". No templates needed.
+9. **Home line.** One quiet line with only what needs you, like a door left open or a leak. When all is well, it says "Everything is calm".
+10. **Sky card and Window clock.** The coming hours painted as real sky, and a clock that is a window on the sky right now.
+11. **Try Living tiles.** Makes a copy of one of your dashboards with Living tiles in place of the cards they can replace. Your dashboard stays as it is.
 
 A few things that make them different:
 
@@ -77,6 +78,22 @@ look: glass
 ```
 
 The floor it cleaned today stays clean. "Charging" while it fills its battery, and "Stuck, needs a hand" with a red edge when it needs you. The battery comes from the robot or from the battery sensor on its device. Robot names drop the maker and the model, so a robot in the Kitchen is called "Kitchen".
+
+## Fan tile
+
+```yaml
+type: custom:dashboard-studio-fan-tile
+entity: fan.bedroom_ceiling
+look: glass
+fan_type: auto   # or ceiling, standing
+```
+
+The tile is the fan. Its blades turn as fast as the real fan; they speed up for a moment when it starts and coast to a
+stop when it is turned off, and at high speed they blur into a disc. A standing fan's head sways while it oscillates;
+a ceiling fan (found by its name, or because it can turn the other way) turns backwards when it is reversed. Slide
+across the tile to set the speed: a fan with a few speeds clicks into its own steps (Low, Medium, High), and the fan
+gets one command when you let go. Tap turns it on or off; press and hold opens the details. Words like "Medium,
+swaying", "Sleep", "Off since 6:10 PM", or "High, on for 4 h" for a fan left running.
 
 ## Say tile
 

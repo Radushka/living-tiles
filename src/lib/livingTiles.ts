@@ -25,6 +25,8 @@ const DEVICE_WORDS: Record<string, RegExp> = {
   climate: /\b(thermostat|hvac|climate)\b/i,
   media_player: /\b(speakers?|media player|player)\b/i,
   // A robot is named by its maker and model ("Roborock S8 Pro Ultra"); the room it cleans is the name a person says.
+  // A fan is named by its room or its place ("Ceiling"), not by its maker.
+  fan: /\b(fans?|ventilator|dyson|vornado|levoit|hunter|minka( aire)?|modern forms|big ass fans?)\b/gi,
   vacuum: /\b(robot vacuum|robot|vacuum( cleaner)?|cleaner|roomba|irobot|braava|roborock|ecovacs|deebot|dreame(bot)?|neato|shark( ?iq)?|narwal|eufy|robovac|[a-z]{1,2}\d{1,3}\+?|max|pro|ultra|plus|combo)(?!\w)/gi,
 };
 
@@ -50,6 +52,9 @@ export function cleanName(e: HassEntity, places: Places, typed?: string): string
   if (area && Object.values(THING).some((w) => t(w) === s)) s = area;
   // "Garage Door Contact" in the Garage leaves only "Door": the room says it better ("Garage").
   if (area && /^(door|window)$/i.test(s)) s = area;
+  // "Bedroom Ceiling Fan" in the Bedroom leaves "Ceiling": a fan keeps its word ("Ceiling fan").
+  if (domain === "fan" && /^ceiling$/i.test(s)) s = t("Ceiling fan");
+  else if (domain === "fan" && /^exhaust$/i.test(s)) s = t("Exhaust fan");
   if (!s || /^\d+$/.test(s)) return sentence(area ?? full);
   return sentence(s[0].toUpperCase() + s.slice(1));
 }
@@ -791,4 +796,94 @@ export function vacuumLook(e: HassEntity | undefined, now = Date.now(), h24?: bo
   }
   // idle, or a state of its own: out of its dock and waiting.
   return { ...base, mode: "idle", words: t("Waiting since {time}", { time: at(e.last_changed) }), level: mins >= 120 ? 1 : 0 };
+}
+
+// ---- Fan ----
+// The Fan tile (27 Dec 2026, the weekly tile): the tile is the fan. Its blades turn as fast as the real fan, they
+// speed up and coast down the way a real one does, the fan head sways when it oscillates, and a ceiling fan turns the
+// other way when it is reversed. A slide across the tile sets the speed, in the fan's own steps. Words, not numbers:
+// "Medium, swaying", "Off since 6:10 PM", "High, on for 5 h".
+
+// Home Assistant's fan features (FanEntityFeature).
+const FF = { SET_SPEED: 1, OSCILLATE: 2, DIRECTION: 4, PRESET_MODE: 8 };
+
+export type FanLook = {
+  ok: boolean;
+  on: boolean;
+  /** 0..100: how fast it turns (an on/off fan turns at a calm middle speed). */
+  level: number;
+  /** The fan's own speeds (3 for a low, medium, high fan); 0 when any percentage goes. */
+  steps: number;
+  canSet: boolean;
+  swaying: boolean;
+  reverse: boolean;
+  /** A ceiling fan, seen from below; else a standing or desk fan with its grille. */
+  ceiling: boolean;
+  words: string;
+  /** Shorter words, for a tile where the full ones would be cut. */
+  brief?: string;
+};
+
+/** How many speeds a fan has, from its step (33.33 = 3 speeds). 0 = any percentage. */
+export function fanSteps(e: HassEntity | undefined): number {
+  const step = Number(e?.attributes.percentage_step);
+  if (!Number.isFinite(step) || step <= 0 || step >= 100) return 0;
+  const n = Math.round(100 / step);
+  return n >= 2 && n <= 10 ? n : 0;
+}
+
+/** The nearest of the fan's own speeds, as a percentage (with 3 speeds: 33, 67, 100). */
+export function snapFan(value: number, steps: number): number {
+  const v = Math.min(100, Math.max(0, value));
+  if (!steps) return Math.round(v);
+  return Math.round((Math.round((v / 100) * steps) / steps) * 100);
+}
+
+/** A speed in the words people use for a fan. A fan with a few speeds says the names on its own buttons. */
+export function fanSpeedWord(level: number, steps = 0): string {
+  const ladder = steps === 2 ? [tk("Low"), tk("High")]
+    : steps === 3 ? [tk("Low"), tk("Medium"), tk("High")]
+    : steps === 4 ? [tk("Low"), tk("Medium"), tk("High"), tk("Full speed")]
+    : steps === 5 ? [tk("Gentle"), tk("Low"), tk("Medium"), tk("High"), tk("Full speed")]
+    : undefined;
+  if (ladder) return t(ladder[Math.min(ladder.length, Math.max(1, Math.round((level / 100) * steps))) - 1]);
+  return level <= 20 ? t("Gentle") : level <= 40 ? t("Low") : level <= 60 ? t("Medium") : level < 95 ? t("High") : t("Full speed");
+}
+
+// Presets say what the fan does in a word a person knows; a preset of its own keeps its name.
+const PRESETS: Record<string, string> = {
+  auto: tk("Auto"), smart: tk("Auto"), sleep: tk("Sleep"), night: tk("Sleep"), nature: tk("Natural breeze"), natural: tk("Natural breeze"),
+  breeze: tk("Natural breeze"), eco: tk("Eco"), turbo: tk("Turbo"), boost: tk("Turbo"), quiet: tk("Quiet"), silent: tk("Quiet"),
+};
+const PLAIN_PRESETS = new Set(["normal", "manual", "none", "off", "on", "direct"]);
+
+const CEILING = /\b(ceiling|plafond|plafonnier|decke(nventilator)?|techo)\b/i;
+
+export function fanLook(e: HassEntity | undefined, now = Date.now(), h24?: boolean, kind: "auto" | "ceiling" | "standing" = "auto"): FanLook {
+  const none = { on: false, level: 0, steps: 0, canSet: false, swaying: false, reverse: false, ceiling: kind === "ceiling" };
+  if (!e) return { ok: false, ...none, words: t("Not found") };
+  const f = Number(e.attributes.supported_features) || 0;
+  const name = `${e.entity_id} ${e.attributes.friendly_name ?? ""}`;
+  // A fan that can turn the other way and cannot sway is a ceiling fan, as is one named so.
+  const ceiling = kind === "ceiling" || (kind === "auto" && (CEILING.test(name) || ((f & FF.DIRECTION) !== 0 && (f & FF.OSCILLATE) === 0)));
+  if (e.state === "unavailable" || e.state === "unknown") return { ok: false, ...none, ceiling, words: t("Not answering") };
+  const on = e.state === "on";
+  const canSet = (f & FF.SET_SPEED) !== 0;
+  const steps = canSet ? fanSteps(e) : 0;
+  const pct = Number(e.attributes.percentage);
+  // An on/off fan (or one that does not say its speed) turns at a calm middle speed.
+  const level = !on ? 0 : canSet && Number.isFinite(pct) && pct > 0 ? Math.min(100, pct) : 50;
+  const swaying = on && e.attributes.oscillating === true;
+  const reverse = e.attributes.direction === "reverse";
+  const base = { ok: true, on, level, steps, canSet, swaying, reverse, ceiling };
+  const clock = sinceClock(e.last_changed, new Date(now), h24);
+  if (!on) return { ...base, words: t("Off since {time}", { time: clock }) };
+  const raw = String(e.attributes.preset_mode ?? "").trim();
+  const preset = raw && !PLAIN_PRESETS.has(raw.toLowerCase()) ? (PRESETS[raw.toLowerCase()] ? t(PRESETS[raw.toLowerCase()]) : cap(raw.replace(/_/g, " ").toLowerCase())) : "";
+  // A fan with no speed of its own says only that it runs.
+  const speed = preset || (canSet ? fanSpeedWord(level, steps) : t("On since {time}", { time: clock }));
+  const hours = (now - new Date(e.last_changed).getTime()) / 3_600_000;
+  // A fan left running for hours says so, gently: often nobody remembers turning it on.
+  const extra = swaying ? t("swaying") : hours >= 3 && canSet ? t("on for {since}", { since: sinceWords(e.last_changed, now) }) : "";
+  return { ...base, words: extra ? `${speed}, ${extra}` : speed, brief: extra ? speed : undefined };
 }
